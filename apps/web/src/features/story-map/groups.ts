@@ -15,17 +15,19 @@ const STORY_MERGE_MIN_SHARED_WORDS = 3
 const STORY_MERGE_MIN_OVERLAP = 0.6
 // Stories that started within hours of each other need less to be one event.
 const STORY_MERGE_CLOSE_MIN_SHARED_WORDS = 3
-// A word seen on at most this many days is the news of the moment; a word seen on
-// many days ("müəllim", "vəfat") links nothing by itself.
-const STORY_MERGE_BURST_MIN_MEMBERS = 2
-const STORY_BURST_MAX_DAYS = 2
-const STORY_BURST_MIN_SPAN_DAYS = 3
 const STORY_MERGE_CLOSE_MIN_OVERLAP = 0.4
+const STORY_MERGE_BURST_MIN_MEMBERS = 2
 const STORY_MERGE_MAX_PASSES = 3
-// A word in more than this share of all headlines ("yeni", "təyin", "direktor") says nothing about the story.
+// A word in more than this share of all headlines ("yeni", "təyin", "direktor") says nothing about the story,
+// when it is also used again and again on several days besides its busiest one.
 const STORY_COMMON_WORD_SHARE = 0.04
 const STORY_COMMON_WORD_MIN_ITEMS = 20
-const STORY_COMMON_WORD_MIN_DAYS = 3
+const STORY_COMMON_WORD_MIN_DAILY = 3
+const STORY_COMMON_WORD_MIN_OTHER_DAYS = 2
+// A word almost only used on one day is the news of the moment ("ADPU" on the day of an incident there).
+const STORY_BURST_MIN_SPAN_DAYS = 3
+const STORY_BURST_MIN_ITEMS = 3
+const STORY_BURST_PEAK_SHARE = 0.8
 const DAY_MS = 24 * 60 * 60 * 1000
 
 // One row of my_story_matches(): a match with the article fields it groups by.
@@ -333,31 +335,40 @@ export function buildStoryGroups(rows: StoryMatchRow[]): StoryGroup[] {
   const common = new Set<string>()
   const burst = new Set<string>()
   if (items.length >= STORY_COMMON_WORD_MIN_ITEMS) {
-    const counts = new Map<string, number>()
-    const days = new Map<string, Set<number>>()
+    // How often each word appears per day.
+    const perDay = new Map<string, Map<number, number>>()
     const allDays = new Set<number>()
     for (const item of items) {
       const day = Math.floor(timeMs(item.detectedAt) / DAY_MS)
       allDays.add(day)
       for (const word of item.words) {
-        counts.set(word, (counts.get(word) || 0) + 1)
-        const seen = days.get(word)
-        if (seen) seen.add(day)
-        else days.set(word, new Set([day]))
+        const counts = perDay.get(word)
+        if (!counts) perDay.set(word, new Map([[day, 1]]))
+        else counts.set(day, (counts.get(day) || 0) + 1)
       }
     }
-    // With less than a few days of data nothing can be told apart from the news of the day.
-    if (allDays.size >= STORY_BURST_MIN_SPAN_DAYS)
-      for (const [word, seen] of days)
-        if (seen.size <= STORY_BURST_MAX_DAYS) burst.add(word)
-    // A word is filler when it is frequent on many days. A word that is frequent
-    // only on one or two days is the event of the day, which is what links its headlines.
-    for (const [word, count] of counts)
+    for (const [word, counts] of perDay) {
+      const values = [...counts.values()]
+      const total = values.reduce((sum, value) => sum + value, 0)
+      const peak = Math.max(...values)
+      // Filler: used again and again on several days besides its busiest one, so a
+      // big event that fills the busiest day cannot turn its own words into filler.
+      const otherBusyDays = values.filter(
+        (value) => value >= STORY_COMMON_WORD_MIN_DAILY
+      ).length - (peak >= STORY_COMMON_WORD_MIN_DAILY ? 1 : 0)
       if (
-        count / items.length > STORY_COMMON_WORD_SHARE &&
-        (days.get(word)?.size ?? 0) >= STORY_COMMON_WORD_MIN_DAYS
+        total / items.length > STORY_COMMON_WORD_SHARE &&
+        otherBusyDays >= STORY_COMMON_WORD_MIN_OTHER_DAYS
       )
         common.add(word)
+      // The news of the moment: nearly all of its use falls on one day.
+      else if (
+        allDays.size >= STORY_BURST_MIN_SPAN_DAYS &&
+        total >= STORY_BURST_MIN_ITEMS &&
+        peak / total >= STORY_BURST_PEAK_SHARE
+      )
+        burst.add(word)
+    }
   }
   const wordsOf = new Map<StoryItem, StoryWords>(
     items.map((item) => [
