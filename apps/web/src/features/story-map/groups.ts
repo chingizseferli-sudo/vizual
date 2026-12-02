@@ -5,9 +5,28 @@ const STORY_WINDOW_MS = 72 * 60 * 60 * 1000
 const STORY_MIN_SHARED_WORDS = 3
 const STORY_MIN_OVERLAP = 0.7
 const STORY_MIN_DISTINCT_SHARED_WORDS = 2
+// Outlets that report the same event within hours of each other word it differently
+// ("kimyəvi təhlükə" / "insident"), so close in time a smaller overlap is enough.
+const STORY_CLOSE_MS = 6 * 60 * 60 * 1000
+const STORY_CLOSE_MIN_OVERLAP = 0.5
+// Two stories that grew separately are one story when their typical words agree.
+const STORY_MERGE_WINDOW_MS = 12 * 60 * 60 * 1000
+const STORY_MERGE_MIN_SHARED_WORDS = 3
+const STORY_MERGE_MIN_OVERLAP = 0.6
+// Stories that started within hours of each other need less to be one event.
+const STORY_MERGE_CLOSE_MIN_SHARED_WORDS = 3
+// A word seen on at most this many days is the news of the moment; a word seen on
+// many days ("müəllim", "vəfat") links nothing by itself.
+const STORY_MERGE_BURST_MIN_MEMBERS = 2
+const STORY_BURST_MAX_DAYS = 2
+const STORY_BURST_MIN_SPAN_DAYS = 3
+const STORY_MERGE_CLOSE_MIN_OVERLAP = 0.4
+const STORY_MERGE_MAX_PASSES = 3
 // A word in more than this share of all headlines ("yeni", "təyin", "direktor") says nothing about the story.
 const STORY_COMMON_WORD_SHARE = 0.04
 const STORY_COMMON_WORD_MIN_ITEMS = 20
+const STORY_COMMON_WORD_MIN_DAYS = 3
+const DAY_MS = 24 * 60 * 60 * 1000
 
 // One row of my_story_matches(): a match with the article fields it groups by.
 export type StoryMatchRow = {
@@ -79,6 +98,19 @@ function getHost(url: string | null | undefined) {
   }
 }
 
+// Some sites publish a date without a time, which is stored as midnight in Baku.
+// That is not when the article appeared, so it must not win over the detection time.
+const bakuClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Baku',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
+function isBakuMidnight(ms: number) {
+  return bakuClock.format(new Date(ms)) === '00:00'
+}
+
 // Order by when the site published the article. The bot's detection time
 // depends on its crawl order and on blocked sites, so it only backs up a
 // missing or implausible publish time (empty, or later than detection).
@@ -91,6 +123,7 @@ function getDetectedAt(row: StoryMatchRow) {
   const publishedMs = new Date(published).getTime()
   const foundMs = new Date(found).getTime()
   if (!Number.isFinite(publishedMs)) return found
+  if (isBakuMidnight(publishedMs) && timeMs(found) > publishedMs) return found
   if (Number.isFinite(foundMs) && publishedMs > foundMs + 5 * 60 * 1000) {
     return found
   }
@@ -116,16 +149,17 @@ function sharedWordCount(a: Set<string>, b: Set<string>) {
 // `words` are all headline words, `distinct` the ones left after dropping common words.
 type StoryWords = { words: Set<string>; distinct: Set<string> }
 
-function sameStory(a: StoryWords, b: StoryWords) {
+function sameStory(a: StoryWords, b: StoryWords, gapMs: number) {
   // Two headlines that differ only in a place or a name ("Bakıda müəllim vəfat etdi"
   // vs "Beyləqanda müəllim vəfat edib") share generic words but are different stories,
   // so enough of the shared words must be uncommon ones.
   const distinctShared = sharedWordCount(a.distinct, b.distinct)
   if (distinctShared < STORY_MIN_DISTINCT_SHARED_WORDS) return false
   if (sharedWordCount(a.words, b.words) < STORY_MIN_SHARED_WORDS) return false
+  const minOverlap =
+    gapMs <= STORY_CLOSE_MS ? STORY_CLOSE_MIN_OVERLAP : STORY_MIN_OVERLAP
   return (
-    distinctShared / Math.min(a.distinct.size, b.distinct.size) >=
-    STORY_MIN_OVERLAP
+    distinctShared / Math.min(a.distinct.size, b.distinct.size) >= minOverlap
   )
 }
 
@@ -148,6 +182,109 @@ function getCoverageLevel(count: number) {
 }
 
 type Cluster = { members: StoryItem[]; startMs: number }
+
+// The words most members of a story use: they describe the story, while a word
+// only one outlet used may be that outlet's own wording.
+function storySignature(
+  members: StoryItem[],
+  wordsOf: Map<StoryItem, StoryWords>
+) {
+  const counts = new Map<string, number>()
+  for (const member of members)
+    for (const word of (wordsOf.get(member) as StoryWords).distinct)
+      counts.set(word, (counts.get(word) || 0) + 1)
+  const needed = members.length < 2 ? 1 : Math.max(2, Math.ceil(members.length * 0.3))
+  const signature = new Set<string>()
+  for (const [word, count] of counts) if (count >= needed) signature.add(word)
+  return signature
+}
+
+// Headlines of a big story are worded in several ways, so the first pass can
+// leave it as two stories. Merge stories that started within hours of each other
+// and whose typical words overlap.
+function mergeClusters(
+  clusters: Cluster[],
+  wordsOf: Map<StoryItem, StoryWords>,
+  burst: Set<string>
+): Cluster[] {
+  let current = clusters
+  for (let pass = 0; pass < STORY_MERGE_MAX_PASSES; pass += 1) {
+    const signatures = current.map((cluster) =>
+      storySignature(cluster.members, wordsOf)
+    )
+    const byWord = new Map<string, number[]>()
+    signatures.forEach((signature, index) => {
+      for (const word of signature) {
+        const list = byWord.get(word)
+        if (list) list.push(index)
+        else byWord.set(word, [index])
+      }
+    })
+
+    const parent = current.map((_, index) => index)
+    const root = (index: number): number => {
+      while (parent[index] !== index) {
+        parent[index] = parent[parent[index]]
+        index = parent[index]
+      }
+      return index
+    }
+
+    for (let i = 0; i < current.length; i += 1) {
+      const shared = new Map<number, number>()
+      for (const word of signatures[i])
+        for (const j of byWord.get(word) ?? [])
+          if (j > i) shared.set(j, (shared.get(j) || 0) + 1)
+      for (const [j, count] of shared) {
+        const gapMs = Math.abs(current[i].startMs - current[j].startMs)
+        if (gapMs > STORY_MERGE_WINDOW_MS) continue
+        const close = gapMs <= STORY_CLOSE_MS
+        // The news of the moment ("Pedaqoji" on the day of an incident there) links two
+        // sizeable stories within hours even when they share little else.
+        const sharesBurst =
+          close &&
+          current[i].members.length >= STORY_MERGE_BURST_MIN_MEMBERS &&
+          current[j].members.length >= STORY_MERGE_BURST_MIN_MEMBERS &&
+          [...signatures[i]].some(
+            (word) => signatures[j].has(word) && burst.has(word)
+          )
+        if (!sharesBurst) {
+          const minShared = close
+            ? STORY_MERGE_CLOSE_MIN_SHARED_WORDS
+            : STORY_MERGE_MIN_SHARED_WORDS
+          const minOverlap = close
+            ? STORY_MERGE_CLOSE_MIN_OVERLAP
+            : STORY_MERGE_MIN_OVERLAP
+          if (count < minShared) continue
+          const smaller = Math.min(signatures[i].size, signatures[j].size)
+          if (count / smaller < minOverlap) continue
+        }
+        const a = root(i)
+        const b = root(j)
+        if (a !== b) parent[Math.max(a, b)] = Math.min(a, b)
+      }
+    }
+
+    const merged = new Map<number, Cluster>()
+    current.forEach((cluster, index) => {
+      const key = root(index)
+      const target = merged.get(key)
+      if (!target) merged.set(key, { members: [...cluster.members], startMs: cluster.startMs })
+      else {
+        target.members.push(...cluster.members)
+        target.startMs = Math.min(target.startMs, cluster.startMs)
+      }
+    })
+    if (merged.size === current.length) break
+    current = [...merged.values()].map((cluster) => ({
+      ...cluster,
+      members: cluster.members.sort(
+        (a, b) => timeMs(a.detectedAt) - timeMs(b.detectedAt)
+      ),
+    }))
+  }
+  return current
+}
 
 export function buildStoryGroups(rows: StoryMatchRow[]): StoryGroup[] {
   // One article can match several keywords and may be stored under several
@@ -194,12 +331,33 @@ export function buildStoryGroups(rows: StoryMatchRow[]): StoryGroup[] {
 
   // Words that appear in many unrelated headlines must not join stories.
   const common = new Set<string>()
+  const burst = new Set<string>()
   if (items.length >= STORY_COMMON_WORD_MIN_ITEMS) {
     const counts = new Map<string, number>()
-    for (const item of items)
-      for (const word of item.words) counts.set(word, (counts.get(word) || 0) + 1)
+    const days = new Map<string, Set<number>>()
+    const allDays = new Set<number>()
+    for (const item of items) {
+      const day = Math.floor(timeMs(item.detectedAt) / DAY_MS)
+      allDays.add(day)
+      for (const word of item.words) {
+        counts.set(word, (counts.get(word) || 0) + 1)
+        const seen = days.get(word)
+        if (seen) seen.add(day)
+        else days.set(word, new Set([day]))
+      }
+    }
+    // With less than a few days of data nothing can be told apart from the news of the day.
+    if (allDays.size >= STORY_BURST_MIN_SPAN_DAYS)
+      for (const [word, seen] of days)
+        if (seen.size <= STORY_BURST_MAX_DAYS) burst.add(word)
+    // A word is filler when it is frequent on many days. A word that is frequent
+    // only on one or two days is the event of the day, which is what links its headlines.
     for (const [word, count] of counts)
-      if (count / items.length > STORY_COMMON_WORD_SHARE) common.add(word)
+      if (
+        count / items.length > STORY_COMMON_WORD_SHARE &&
+        (days.get(word)?.size ?? 0) >= STORY_COMMON_WORD_MIN_DAYS
+      )
+        common.add(word)
   }
   const wordsOf = new Map<StoryItem, StoryWords>(
     items.map((item) => [
@@ -231,7 +389,11 @@ export function buildStoryGroups(rows: StoryMatchRow[]): StoryGroup[] {
       const cluster = clusters[index]
       if (Math.abs(itemMs - cluster.startMs) > STORY_WINDOW_MS) continue
       const similar = cluster.members.filter((member) =>
-        sameStory(mine, wordsOf.get(member) as StoryWords)
+        sameStory(
+          mine,
+          wordsOf.get(member) as StoryWords,
+          Math.abs(itemMs - timeMs(member.detectedAt))
+        )
       ).length
       if (similar >= Math.floor(cluster.members.length / 2) + 1) {
         joined = index
@@ -252,7 +414,7 @@ export function buildStoryGroups(rows: StoryMatchRow[]): StoryGroup[] {
     }
   }
 
-  return clusters
+  return mergeClusters(clusters, wordsOf, burst)
     .map(({ members: sorted }, index) => {
       const first = sorted[0]
       const last = sorted[sorted.length - 1]
