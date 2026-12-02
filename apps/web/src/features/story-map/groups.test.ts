@@ -36,6 +36,9 @@ function backgroundDays(): StoryMatchRow[] {
     'Müəllimlərin maaşı artırılır',
     'Tələbə krediti haqqında qərar',
     'Universitetlər üçün yeni qaydalar',
+    'ADPU-da yeni tədris ili başladı',
+    'ADPU-da qəbul imtahanı keçirildi',
+    'ADPU-da dərslər başladı',
   ]
   const rows: StoryMatchRow[] = []
   for (let day = 1; day <= 4; day += 1)
@@ -64,6 +67,25 @@ describe('buildStoryGroups', () => {
     )
     expect(event).toHaveLength(1)
     expect(event[0].uniqueSourceCount).toBe(8)
+  })
+
+  it('keeps an event together when its own words are used on other days too', () => {
+    const rows = [
+      ...backgroundDays(),
+      row('ADPU-nun əsas tədris binasında dərslər dayandırıldı', 'p1.az', at(60)),
+      row('ADPU-nun binasında dərslər dayandırıldı', 'p2.az', at(62)),
+      row('ADPU-da dərslər DAYANDIRILDI - Tələbələr bu səbəbə görə təxliyə edildi', 'q1.az', at(17)),
+      row('ADPU-da dərslər dayandırıldı, tələbələr təxliyə olundu', 'q2.az', at(20)),
+      row('ADPU-dan tələbələr TƏXLİYYƏ OLUNUB', 'r1.az', at(48)),
+      row('ADPU-dan tələbələr təxliyə olunub', 'r2.az', at(50)),
+    ]
+    const sources = buildStoryGroups(rows)
+      .filter((group) => group.items.some((item) => item.source === 'q1.az'))
+      .map((group) => group.items.map((item) => item.source))
+    // the "dərslər dayandırıldı" outlets, the "təxliyə" outlets and a third wording: one story
+    expect(sources).toHaveLength(1)
+    expect(sources[0]).toContain('r1.az')
+    expect(sources[0]).toContain('p2.az')
   })
 
   it('keeps similar headlines about different places apart', () => {
