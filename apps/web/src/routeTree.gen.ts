@@ -43,6 +43,7 @@ import { Route as authMonitorMonitorsRouteImport } from './routes/(auth)/monitor
 import { Route as authMonitorKeywordsRouteImport } from './routes/(auth)/monitor/keywords'
 import { Route as authMonitorCompetitorsRouteImport } from './routes/(auth)/monitor/competitors'
 import { Route as authMonitorAlertsRouteImport } from './routes/(auth)/monitor/alerts'
+import { Route as authAdminTvRouteImport } from './routes/(auth)/admin/tv'
 import { Route as authAdminTelegramRouteImport } from './routes/(auth)/admin/telegram'
 import { Route as authAdminSubscriptionsRouteImport } from './routes/(auth)/admin/subscriptions'
 import { Route as authAdminSocialRouteImport } from './routes/(auth)/admin/social'
@@ -56,6 +57,7 @@ import { Route as authAdminUsersIndexRouteImport } from './routes/(auth)/admin/u
 import { Route as authAdminSettingsIndexRouteImport } from './routes/(auth)/admin/settings/index'
 import { Route as authAdminNewsIndexRouteImport } from './routes/(auth)/admin/news/index'
 import { Route as authAdminMonitorIndexRouteImport } from './routes/(auth)/admin/monitor/index'
+import { Route as authMonitorEfirIdRouteImport } from './routes/(auth)/monitor/efir.$id'
 import { Route as authAdminUsersUserIdRouteImport } from './routes/(auth)/admin/users/$userId'
 import { Route as authAdminSettingsPublicSiteRouteImport } from './routes/(auth)/admin/settings/public-site'
 import { Route as authAdminSettingsNotificationsRouteImport } from './routes/(auth)/admin/settings/notifications'
@@ -249,6 +251,11 @@ const authMonitorAlertsRoute = authMonitorAlertsRouteImport.update({
   path: '/alerts',
   getParentRoute: () => authMonitorRouteRoute,
 } as any)
+const authAdminTvRoute = authAdminTvRouteImport.update({
+  id: '/tv',
+  path: '/tv',
+  getParentRoute: () => authAdminRouteRoute,
+} as any)
 const authAdminTelegramRoute = authAdminTelegramRouteImport.update({
   id: '/telegram',
   path: '/telegram',
@@ -313,6 +320,11 @@ const authAdminMonitorIndexRoute = authAdminMonitorIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => authAdminMonitorRouteRoute,
+} as any)
+const authMonitorEfirIdRoute = authMonitorEfirIdRouteImport.update({
+  id: '/efir/$id',
+  path: '/efir/$id',
+  getParentRoute: () => authMonitorRouteRoute,
 } as any)
 const authAdminUsersUserIdRoute = authAdminUsersUserIdRouteImport.update({
   id: '/users/$userId',
@@ -447,6 +459,7 @@ export interface FileRoutesByFullPath {
   '/admin/social': typeof authAdminSocialRoute
   '/admin/subscriptions': typeof authAdminSubscriptionsRoute
   '/admin/telegram': typeof authAdminTelegramRoute
+  '/admin/tv': typeof authAdminTvRoute
   '/monitor/alerts': typeof authMonitorAlertsRoute
   '/monitor/competitors': typeof authMonitorCompetitorsRoute
   '/monitor/keywords': typeof authMonitorKeywordsRoute
@@ -473,6 +486,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings/notifications': typeof authAdminSettingsNotificationsRoute
   '/admin/settings/public-site': typeof authAdminSettingsPublicSiteRoute
   '/admin/users/$userId': typeof authAdminUsersUserIdRoute
+  '/monitor/efir/$id': typeof authMonitorEfirIdRoute
   '/admin/monitor/': typeof authAdminMonitorIndexRoute
   '/admin/news/': typeof authAdminNewsIndexRoute
   '/admin/settings/': typeof authAdminSettingsIndexRoute
@@ -509,6 +523,7 @@ export interface FileRoutesByTo {
   '/admin/social': typeof authAdminSocialRoute
   '/admin/subscriptions': typeof authAdminSubscriptionsRoute
   '/admin/telegram': typeof authAdminTelegramRoute
+  '/admin/tv': typeof authAdminTvRoute
   '/monitor/alerts': typeof authMonitorAlertsRoute
   '/monitor/competitors': typeof authMonitorCompetitorsRoute
   '/monitor/keywords': typeof authMonitorKeywordsRoute
@@ -534,6 +549,7 @@ export interface FileRoutesByTo {
   '/admin/settings/notifications': typeof authAdminSettingsNotificationsRoute
   '/admin/settings/public-site': typeof authAdminSettingsPublicSiteRoute
   '/admin/users/$userId': typeof authAdminUsersUserIdRoute
+  '/monitor/efir/$id': typeof authMonitorEfirIdRoute
   '/admin/monitor': typeof authAdminMonitorIndexRoute
   '/admin/news': typeof authAdminNewsIndexRoute
   '/admin/settings': typeof authAdminSettingsIndexRoute
@@ -576,6 +592,7 @@ export interface FileRoutesById {
   '/(auth)/admin/social': typeof authAdminSocialRoute
   '/(auth)/admin/subscriptions': typeof authAdminSubscriptionsRoute
   '/(auth)/admin/telegram': typeof authAdminTelegramRoute
+  '/(auth)/admin/tv': typeof authAdminTvRoute
   '/(auth)/monitor/alerts': typeof authMonitorAlertsRoute
   '/(auth)/monitor/competitors': typeof authMonitorCompetitorsRoute
   '/(auth)/monitor/keywords': typeof authMonitorKeywordsRoute
@@ -602,6 +619,7 @@ export interface FileRoutesById {
   '/(auth)/admin/settings/notifications': typeof authAdminSettingsNotificationsRoute
   '/(auth)/admin/settings/public-site': typeof authAdminSettingsPublicSiteRoute
   '/(auth)/admin/users/$userId': typeof authAdminUsersUserIdRoute
+  '/(auth)/monitor/efir/$id': typeof authMonitorEfirIdRoute
   '/(auth)/admin/monitor/': typeof authAdminMonitorIndexRoute
   '/(auth)/admin/news/': typeof authAdminNewsIndexRoute
   '/(auth)/admin/settings/': typeof authAdminSettingsIndexRoute
@@ -645,6 +663,7 @@ export interface FileRouteTypes {
     | '/admin/social'
     | '/admin/subscriptions'
     | '/admin/telegram'
+    | '/admin/tv'
     | '/monitor/alerts'
     | '/monitor/competitors'
     | '/monitor/keywords'
@@ -671,6 +690,7 @@ export interface FileRouteTypes {
     | '/admin/settings/notifications'
     | '/admin/settings/public-site'
     | '/admin/users/$userId'
+    | '/monitor/efir/$id'
     | '/admin/monitor/'
     | '/admin/news/'
     | '/admin/settings/'
@@ -707,6 +727,7 @@ export interface FileRouteTypes {
     | '/admin/social'
     | '/admin/subscriptions'
     | '/admin/telegram'
+    | '/admin/tv'
     | '/monitor/alerts'
     | '/monitor/competitors'
     | '/monitor/keywords'
@@ -732,6 +753,7 @@ export interface FileRouteTypes {
     | '/admin/settings/notifications'
     | '/admin/settings/public-site'
     | '/admin/users/$userId'
+    | '/monitor/efir/$id'
     | '/admin/monitor'
     | '/admin/news'
     | '/admin/settings'
@@ -773,6 +795,7 @@ export interface FileRouteTypes {
     | '/(auth)/admin/social'
     | '/(auth)/admin/subscriptions'
     | '/(auth)/admin/telegram'
+    | '/(auth)/admin/tv'
     | '/(auth)/monitor/alerts'
     | '/(auth)/monitor/competitors'
     | '/(auth)/monitor/keywords'
@@ -799,6 +822,7 @@ export interface FileRouteTypes {
     | '/(auth)/admin/settings/notifications'
     | '/(auth)/admin/settings/public-site'
     | '/(auth)/admin/users/$userId'
+    | '/(auth)/monitor/efir/$id'
     | '/(auth)/admin/monitor/'
     | '/(auth)/admin/news/'
     | '/(auth)/admin/settings/'
@@ -1074,6 +1098,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof authMonitorAlertsRouteImport
       parentRoute: typeof authMonitorRouteRoute
     }
+    '/(auth)/admin/tv': {
+      id: '/(auth)/admin/tv'
+      path: '/tv'
+      fullPath: '/admin/tv'
+      preLoaderRoute: typeof authAdminTvRouteImport
+      parentRoute: typeof authAdminRouteRoute
+    }
     '/(auth)/admin/telegram': {
       id: '/(auth)/admin/telegram'
       path: '/telegram'
@@ -1164,6 +1195,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/monitor/'
       preLoaderRoute: typeof authAdminMonitorIndexRouteImport
       parentRoute: typeof authAdminMonitorRouteRoute
+    }
+    '/(auth)/monitor/efir/$id': {
+      id: '/(auth)/monitor/efir/$id'
+      path: '/efir/$id'
+      fullPath: '/monitor/efir/$id'
+      preLoaderRoute: typeof authMonitorEfirIdRouteImport
+      parentRoute: typeof authMonitorRouteRoute
     }
     '/(auth)/admin/users/$userId': {
       id: '/(auth)/admin/users/$userId'
@@ -1388,6 +1426,7 @@ interface authAdminRouteRouteChildren {
   authAdminSocialRoute: typeof authAdminSocialRoute
   authAdminSubscriptionsRoute: typeof authAdminSubscriptionsRoute
   authAdminTelegramRoute: typeof authAdminTelegramRoute
+  authAdminTvRoute: typeof authAdminTvRoute
   authAdminIndexRoute: typeof authAdminIndexRoute
   authAdminErrorsErrorRoute: typeof authAdminErrorsErrorRoute
   authAdminUsersUserIdRoute: typeof authAdminUsersUserIdRoute
@@ -1404,6 +1443,7 @@ const authAdminRouteRouteChildren: authAdminRouteRouteChildren = {
   authAdminSocialRoute: authAdminSocialRoute,
   authAdminSubscriptionsRoute: authAdminSubscriptionsRoute,
   authAdminTelegramRoute: authAdminTelegramRoute,
+  authAdminTvRoute: authAdminTvRoute,
   authAdminIndexRoute: authAdminIndexRoute,
   authAdminErrorsErrorRoute: authAdminErrorsErrorRoute,
   authAdminUsersUserIdRoute: authAdminUsersUserIdRoute,
@@ -1426,6 +1466,7 @@ interface authMonitorRouteRouteChildren {
   authMonitorWorkspacePrevieRoute: typeof authMonitorWorkspacePrevieRoute
   authMonitorWorkspacePreviewRoute: typeof authMonitorWorkspacePreviewRoute
   authMonitorIndexRoute: typeof authMonitorIndexRoute
+  authMonitorEfirIdRoute: typeof authMonitorEfirIdRoute
 }
 
 const authMonitorRouteRouteChildren: authMonitorRouteRouteChildren = {
@@ -1441,6 +1482,7 @@ const authMonitorRouteRouteChildren: authMonitorRouteRouteChildren = {
   authMonitorWorkspacePrevieRoute: authMonitorWorkspacePrevieRoute,
   authMonitorWorkspacePreviewRoute: authMonitorWorkspacePreviewRoute,
   authMonitorIndexRoute: authMonitorIndexRoute,
+  authMonitorEfirIdRoute: authMonitorEfirIdRoute,
 }
 
 const authMonitorRouteRouteWithChildren =

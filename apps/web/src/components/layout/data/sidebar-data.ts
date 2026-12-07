@@ -10,6 +10,7 @@
   Share2,
   ShieldCheck,
   Users,
+  Tv,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
@@ -71,6 +72,11 @@ export const sidebarData: SidebarData = {
           title: 'Sosial monitorinq',
           url: '/admin/social',
           icon: Share2,
+        },
+        {
+          title: 'TV monitorinqi',
+          url: '/admin/tv',
+          icon: Tv,
         },
         {
           title: 'Kalkulyator',

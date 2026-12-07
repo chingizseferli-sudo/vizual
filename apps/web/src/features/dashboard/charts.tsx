@@ -15,6 +15,7 @@ const NETWORK_LABELS: Record<string, string> = {
   x: 'X',
   linkedin: 'LinkedIn',
   telegram: 'Telegram',
+  tv: 'TV efiri',
 }
 
 function formatCount(value: number) {
