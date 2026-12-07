@@ -932,5 +932,8 @@
   "Bildirişlərin hara getdiyini burada seçin və göndərilən bildirişlərin tarixçəsinə baxın.": "Выберите, куда приходят уведомления, и смотрите историю отправленных уведомлений.",
   "CSV ixrac et": "Экспорт CSV",
   "Bütün xəbərlər ({0})": "Все новости ({0})",
-  "Daha çox göstər ({0} / {1})": "Показать ещё ({0} / {1})"
+  "Daha çox göstər ({0} / {1})": "Показать ещё ({0} / {1})",
+  "TV efiri": "ТВ-эфир",
+  "Bu efir mətni tapılmadı və ya artıq silinib.": "Текст этого эфира не найден или уже удалён.",
+  "Mətn efirin səsindən avtomatik çıxarılıb; adlarda kiçik səhvlər ola bilər.": "Текст автоматически распознан из звука эфира; в именах возможны небольшие ошибки."
 }

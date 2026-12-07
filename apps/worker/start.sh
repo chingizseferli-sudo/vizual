@@ -2,6 +2,7 @@
 # Single image, several Railway services: pick the process with WORKER.
 #   rss            long-running news/RSS keyword monitor (site_monitor.py)
 #   social         long-running social keyword collector: FB, IG, YouTube, X, LinkedIn, Telegram (social/collector.py)
+#   broadcast      long-running TV broadcast monitor: ffmpeg + Soniox STT (broadcast/recorder.py)
 #   discovery      one-shot fast source discovery   (Railway cron, e.g. "0 */6 * * *")
 #   discovery_deep one-shot deep discovery          (Railway cron, e.g. "0 23 * * *")
 #   digest         one-shot hourly HTML report to Telegram   (Railway cron "0 * * * *")
@@ -20,6 +21,10 @@ case "${WORKER:-}" in
   social)
     cd /app/social
     exec python -u collector.py
+    ;;
+  broadcast)
+    cd /app/broadcast
+    exec python -u recorder.py
     ;;
   discovery)
     cd /app/rss
@@ -46,7 +51,7 @@ case "${WORKER:-}" in
     exec python -u test_sources_readability.py
     ;;
   *)
-    echo "Set WORKER to one of: rss, social, discovery, discovery_deep, digest, sync_sources, auto_configure, readability" >&2
+    echo "Set WORKER to one of: rss, social, broadcast, discovery, discovery_deep, digest, sync_sources, auto_configure, readability" >&2
     exit 64
     ;;
 esac

@@ -49,7 +49,7 @@ type FilterOption = {
 
 type ExportRange = '1' | '7' | '30' | 'all'
 
-type SourceCategory = 'web' | 'social'
+type SourceCategory = 'web' | 'social' | 'tv'
 const SOCIAL_NETWORKS = ['facebook', 'instagram', 'youtube', 'x', 'linkedin', 'telegram'] as const
 type SocialNetwork = (typeof SOCIAL_NETWORKS)[number]
 
@@ -75,7 +75,7 @@ const socialNetworkLabels: Record<SocialNetwork, string> = {
 // A plain validator keeps zod out of the entry bundle.
 function validateResultsSearch(search: Record<string, unknown>): ResultsSearch {
   const next: ResultsSearch = {}
-  if (search.cat === 'web' || search.cat === 'social') next.cat = search.cat
+  if (search.cat === 'web' || search.cat === 'social' || search.cat === 'tv') next.cat = search.cat
   if (next.cat === 'web' && typeof search.sites === 'string' && search.sites) {
     next.sites = search.sites
   }
@@ -109,7 +109,8 @@ function formatDate(value: string | null) {
   })
 }
 
-function getHost(url: string | undefined) {
+function getHost(url: string | undefined, network?: string | null) {
+  if (network === 'tv') return t("TV efiri")
   if (!url) return '-'
 
   try {
@@ -155,7 +156,7 @@ function mapExportRow(row: ResultRow) {
   return {
     keyword: row.matched_keyword || '-',
     title: row.title ? decodeHtml(row.title) : t("Xəbər tapılmadı"),
-    source: getHost(row.url ?? undefined),
+    source: getHost(row.url ?? undefined, row.network),
     url: row.url || '',
     published_at: formatDate(row.published_at),
     detected_at: formatDate(row.detected_at || row.created_at),
@@ -164,7 +165,7 @@ function mapExportRow(row: ResultRow) {
     comments: row.comment_count ?? null,
     shares: row.share_count ?? null,
     views: row.view_count ?? null,
-    engagement: row.network ? (row.engagement ?? null) : null,
+    engagement: row.network && row.network !== 'tv' ? (row.engagement ?? null) : null,
   }
 }
 
@@ -818,7 +819,7 @@ function ResultsPage() {
               onChange={(event) => {
                 const value = event.target.value
                 setSourceSearch(
-                  value === 'web' || value === 'social' ? { cat: value } : {}
+                  value === 'web' || value === 'social' || value === 'tv' ? { cat: value } : {}
                 )
               }}
               className='h-10 min-w-0 rounded-xl border border-border bg-card px-3 text-sm'
@@ -826,6 +827,7 @@ function ResultsPage() {
               <option value={ALL}>{t("Bütün mənbələr")}</option>
               <option value='web'>{t("Vebsaytlar")}</option>
               <option value='social'>{t("Sosial şəbəkələr")}</option>
+              <option value='tv'>{t("TV efiri")}</option>
             </select>
 
             {sourceCategory === 'social' ? (
@@ -960,7 +962,7 @@ function ResultsPage() {
                         {row.matched_keyword || t("Açar söz yoxdur")}
                       </span>
                       <span className='rounded-full bg-muted px-2 py-0.5'>
-                        {getHost(row.url ?? undefined)}
+                        {getHost(row.url ?? undefined, row.network)}
                       </span>
                     </div>
 

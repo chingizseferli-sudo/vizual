@@ -24,7 +24,7 @@ export type ResultsSort = 'new' | 'engagement'
 
 export type ResultsQuery = {
   days: number
-  category?: 'web' | 'social'
+  category?: 'web' | 'social' | 'tv'
   sites: string[]
   network?: string
   keyword?: string

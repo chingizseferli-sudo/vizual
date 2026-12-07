@@ -788,5 +788,8 @@
   "Hesab məlumatları və plan istifadəsi bu bölmədə göstərilir.": "Account details and plan usage are shown here.",
   "Bildiriş ayarları": "Alert settings",
   "Telegram və email hesabatları Bildirişlər bölməsində idarə olunur.": "Telegram and email reports are managed in the Alerts section.",
-  "Bildiriş ayarları yüklənir...": "Loading alert settings..."
+  "Bildiriş ayarları yüklənir...": "Loading alert settings...",
+  "TV efiri": "TV broadcast",
+  "Bu efir mətni tapılmadı və ya artıq silinib.": "This broadcast transcript was not found or has been deleted.",
+  "Mətn efirin səsindən avtomatik çıxarılıb; adlarda kiçik səhvlər ola bilər.": "The text was transcribed automatically from the broadcast audio; names may have small errors."
 }
