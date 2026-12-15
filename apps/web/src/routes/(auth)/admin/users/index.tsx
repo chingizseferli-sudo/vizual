@@ -180,6 +180,7 @@ function UsersPage() {
   const [page, setPage] = useState(1)
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null)
   const [resettingUserId, setResettingUserId] = useState<string | null>(null)
+  const [suspendingUserId, setSuspendingUserId] = useState<string | null>(null)
   const [reviewingUserId, setReviewingUserId] = useState<string | null>(null)
   const [temporaryPassword, setTemporaryPassword] = useState<{
     email: string
@@ -329,6 +330,8 @@ function UsersPage() {
       const matchesStatus =
         statusFilter === 'all' ||
         (statusFilter === 'pending' && row.status === 'pending') ||
+        (statusFilter === 'suspended' &&
+          (row.status === 'blocked' || row.status === 'inactive')) ||
         (statusFilter === 'problem' && hasProblem) ||
         (statusFilter === 'telegram' && hasTelegram) ||
         (statusFilter === 'no_telegram' && !hasTelegram) ||
@@ -407,6 +410,39 @@ function UsersPage() {
         ? `${label} təsdiqləndi: 7 günlük demo başladı.`
         : `${label} müraciəti rədd edildi.`
     )
+    await loadUsers()
+  }
+
+  // Suspending only changes the account status: monitors stop, the customer cannot
+  // use the panel, and nothing is deleted. Resuming sets the account active again.
+  async function setAccountSuspended(row: UserRow, suspend: boolean) {
+    const label = row.email || row.user_id
+    const confirmed = window.confirm(
+      suspend
+        ? `${label} hesabı dayandırılsın?\n\nMonitorlar işləməyəcək, bildiriş gəlməyəcək və istifadəçi panelə daxil ola bilməyəcək. Məlumatlar silinmir.`
+        : `${label} hesabı bərpa edilsin?\n\nMonitorlar yenidən işləyəcək və istifadəçi panelə daxil ola biləcək.`
+    )
+
+    if (!confirmed) return
+
+    setSuspendingUserId(row.user_id)
+    setMessage('')
+
+    const { error } = await supabase
+      .from('user_profiles')
+      .update({ status: suspend ? 'blocked' : 'active' })
+      .eq('user_id', row.user_id)
+
+    setSuspendingUserId(null)
+
+    if (error) {
+      setMessage(
+        `${suspend ? 'Hesab dayandırılmadı' : 'Hesab bərpa edilmədi'}: ${friendlyError(error)}`
+      )
+      return
+    }
+
+    setMessage(suspend ? 'Hesab dayandırıldı.' : 'Hesab bərpa edildi.')
     await loadUsers()
   }
 
@@ -861,6 +897,7 @@ function UsersPage() {
         >
           <option value='all'>Bütün istifadəçilər</option>
           <option value='pending'>Gözləyən müraciətlər</option>
+          <option value='suspended'>Dayandırılmış hesablar</option>
           <option value='problem'>Müdaxilə lazımdır</option>
           <option value='telegram'>Telegram bağlıdır</option>
           <option value='no_telegram'>Telegram yoxdur</option>
@@ -993,6 +1030,25 @@ function UsersPage() {
                             ? 'Yaradılır...'
                             : 'Parol yarat'}
                         </DropdownMenuItem>
+                        {row.status === 'blocked' || row.status === 'inactive' ? (
+                          <DropdownMenuItem
+                            disabled={suspendingUserId === row.user_id}
+                            onSelect={() => void setAccountSuspended(row, false)}
+                          >
+                            {suspendingUserId === row.user_id
+                              ? 'Bərpa edilir...'
+                              : 'Hesabı bərpa et'}
+                          </DropdownMenuItem>
+                        ) : row.status === 'active' ? (
+                          <DropdownMenuItem
+                            disabled={suspendingUserId === row.user_id}
+                            onSelect={() => void setAccountSuspended(row, true)}
+                          >
+                            {suspendingUserId === row.user_id
+                              ? 'Dayandırılır...'
+                              : 'Hesabı dayandır'}
+                          </DropdownMenuItem>
+                        ) : null}
                         <DropdownMenuItem
                           variant='destructive'
                           disabled={deletingUserId === row.user_id}

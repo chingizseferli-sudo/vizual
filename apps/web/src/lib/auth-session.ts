@@ -147,7 +147,10 @@ export async function getCurrentSupabaseProfile(): Promise<CurrentProfile> {
       },
       isAuthenticated: true,
       isAdmin: role === 'admin' || role === 'superadmin',
-      isBlocked: ['blocked', 'inactive', 'rejected'].includes(status),
+      // A suspended customer gets a screen that says so; everyone else is turned away.
+      isBlocked:
+        status === 'rejected' ||
+        (['blocked', 'inactive'].includes(status) && role !== 'customer'),
       error: null,
     }
   } catch (error) {

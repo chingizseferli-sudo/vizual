@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import {
   CUSTOM_SOCIAL_INTERVAL_RANGE,
   SOCIAL_INTERVAL_OPTIONS,
@@ -125,6 +125,8 @@ function AdminUserDetailsPage() {
   const [subscriptionNotes, setSubscriptionNotes] = useState('')
   const [assigningPlan, setAssigningPlan] = useState(false)
   const [reviewingSignup, setReviewingSignup] = useState(false)
+  const [changingAccount, setChangingAccount] = useState(false)
+  const navigate = useNavigate()
   const [newKeyword, setNewKeyword] = useState('')
 
   async function loadData() {
@@ -356,6 +358,56 @@ function AdminUserDetailsPage() {
     setSubscriptionEnd('')
     await loadData()
     setMessage('Plan uğurla təyin edildi.')
+  }
+
+  async function setAccountSuspended(suspend: boolean) {
+    const confirmed = window.confirm(
+      suspend
+        ? `${profile?.email || userId} hesabı dayandırılsın?\n\nMonitorlar işləməyəcək, bildiriş gəlməyəcək və istifadəçi panelə daxil ola bilməyəcək. Məlumatlar silinmir.`
+        : `${profile?.email || userId} hesabı bərpa edilsin?\n\nMonitorlar yenidən işləyəcək və istifadəçi panelə daxil ola biləcək.`
+    )
+    if (!confirmed) return
+
+    setChangingAccount(true)
+    setMessage('')
+
+    const { error } = await supabase
+      .from('user_profiles')
+      .update({ status: suspend ? 'blocked' : 'active' })
+      .eq('user_id', userId)
+
+    setChangingAccount(false)
+
+    if (error) {
+      setMessage(friendlyError(error))
+      return
+    }
+
+    await loadData()
+    setMessage(suspend ? 'Hesab dayandırıldı.' : 'Hesab bərpa edildi.')
+  }
+
+  async function deleteUser() {
+    const confirmed = window.confirm(
+      `${profile?.email || userId} istifadəçisi silinsin?\n\nBu əməliyyat istifadəçinin monitorlarını, açar sözlərini, nəticələrini və bildirişlərini siləcək. Geri qaytarmaq olmur.`
+    )
+    if (!confirmed) return
+
+    setChangingAccount(true)
+    setMessage('')
+
+    const { error } = await supabase.functions.invoke('admin-users', {
+      body: { action: 'delete_user', user_id: userId },
+    })
+
+    setChangingAccount(false)
+
+    if (error) {
+      setMessage(`İstifadəçi silinmədi: ${friendlyError(error)}`)
+      return
+    }
+
+    void navigate({ to: '/admin/users' })
   }
 
   async function reviewSignup(approve: boolean) {
@@ -677,6 +729,35 @@ function AdminUserDetailsPage() {
               }[profile.status] || profile.status}
             </div>
           ) : null}
+          <div className='mt-3 flex flex-wrap gap-2'>
+            {profile?.status === 'active' ? (
+              <Button
+                variant='outline'
+                size='sm'
+                disabled={changingAccount}
+                onClick={() => void setAccountSuspended(true)}
+              >
+                Hesabı dayandır
+              </Button>
+            ) : null}
+            {profile?.status === 'blocked' || profile?.status === 'inactive' ? (
+              <Button
+                size='sm'
+                disabled={changingAccount}
+                onClick={() => void setAccountSuspended(false)}
+              >
+                Hesabı bərpa et
+              </Button>
+            ) : null}
+            <Button
+              variant='destructive'
+              size='sm'
+              disabled={changingAccount}
+              onClick={() => void deleteUser()}
+            >
+              İstifadəçini sil
+            </Button>
+          </div>
           {profile?.status === 'pending' || profile?.status === 'rejected' ? (
             <div className='mt-3 flex flex-wrap gap-2'>
               <Button
