@@ -121,10 +121,16 @@ export function ProtectedRoute({
   }
 
   const status = sessionProfile.profile.status
-  if (role === 'customer' && (status === 'pending' || status === 'expired')) {
+  if (
+    role === 'customer' &&
+    (status === 'pending' ||
+      status === 'expired' ||
+      status === 'blocked' ||
+      status === 'inactive')
+  ) {
     return (
       <AccountStatusScreen
-        status={status}
+        status={status === 'inactive' ? 'blocked' : status}
         email={sessionProfile.profile.email}
       />
     )
