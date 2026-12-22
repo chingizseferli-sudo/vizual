@@ -4858,26 +4858,44 @@ def get_user_telegram_chat_id(user_id):
         return ""
 
 
+MONITOR_CLEANUP_BATCH = 1000
+MONITOR_CLEANUP_MAX_BATCHES = 30
+
+
 def cleanup_old_monitor_data_if_needed():
+    """Once a day delete old items in batches (the database deletes at most one batch per call)."""
     global LAST_MONITOR_CLEANUP
     if not supabase_ready():
         return
     now = datetime.now(BAKU_TZ)
     if LAST_MONITOR_CLEANUP and now - LAST_MONITOR_CLEANUP < timedelta(hours=24):
         return
+    removed_total = 0
     try:
-        response = requests.post(
-            f"{SUPABASE_URL}/rest/v1/rpc/cleanup_old_monitor_data",
-            headers=supabase_headers(),
-            json={"days_to_keep": MONITOR_DATA_RETENTION_DAYS},
-            timeout=REQUEST_TIMEOUT,
-        )
-        if response.status_code in (200, 204):
-            LAST_MONITOR_CLEANUP = now
-            print(f"Monitor cleanup tamamlandi: {MONITOR_DATA_RETENTION_DAYS} gun saxlanildi", flush=True)
+        for _ in range(MONITOR_CLEANUP_MAX_BATCHES):
+            response = requests.post(
+                f"{SUPABASE_URL}/rest/v1/rpc/cleanup_old_monitor_data",
+                headers=supabase_headers(),
+                json={"days_to_keep": MONITOR_DATA_RETENTION_DAYS, "p_batch": MONITOR_CLEANUP_BATCH},
+                timeout=max(REQUEST_TIMEOUT, 130),
+            )
+            if response.status_code not in (200, 204):
+                # Try again in an hour, not on every cycle: a failing cleanup keeps the database busy.
+                LAST_MONITOR_CLEANUP = now - timedelta(hours=23)
+                print(f"Monitor cleanup xetasi: {response.status_code} | {response.text[:200]}", flush=True)
+                break
+            removed = response.json() if response.status_code == 200 else 0
+            removed = removed if isinstance(removed, int) else 0
+            removed_total += removed
+            if removed < MONITOR_CLEANUP_BATCH:
+                LAST_MONITOR_CLEANUP = now
+                print(f"Monitor cleanup tamamlandi: {MONITOR_DATA_RETENTION_DAYS} gun saxlanildi, {removed_total} xəbər silindi", flush=True)
+                break
         else:
-            print(f"Monitor cleanup xetasi: {response.status_code} | {response.text[:200]}", flush=True)
+            # More old items remain; continue in the next cycle.
+            print(f"Monitor cleanup davam edir: {removed_total} xəbər silindi", flush=True)
     except Exception as exc:
+        LAST_MONITOR_CLEANUP = now - timedelta(hours=23)
         print(f"Monitor cleanup istisnasi: {exc}", flush=True)
     cleanup_old_log_rows(now)
 
