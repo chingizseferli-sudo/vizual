@@ -11,6 +11,7 @@
 |---|---|---|
 | vizual-rss | `rss` | always on |
 | vizual-social | `social` | always on |
+| vizual-broadcast | `broadcast` | always on; needs `SONIOX_API_KEY` |
 | vizual-discovery | `discovery` | cron `0 */6 * * *` |
 | vizual-discovery-deep | `discovery_deep` | cron `0 23 * * *` |
 
