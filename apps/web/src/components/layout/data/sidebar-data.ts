@@ -8,27 +8,12 @@
   Send,
   Settings,
   Share2,
-  ShieldCheck,
   Users,
   Tv,
 } from 'lucide-react'
 import { type SidebarData } from '../types'
 
 export const sidebarData: SidebarData = {
-  user: {
-    name: 'Superadmin',
-    email: 'admin@visualmonitor.az',
-    avatar: '/avatars/shadcn.jpg',
-  },
-
-  teams: [
-    {
-      name: 'Visual Monitor',
-      logo: ShieldCheck,
-      plan: 'Superadmin',
-    },
-  ],
-
   navGroups: [
     {
       title: 'Əsas idarəetmə',
