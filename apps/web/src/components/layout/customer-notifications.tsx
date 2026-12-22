@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Bell, CheckCheck, ExternalLink, Loader2 } from 'lucide-react'
 import { customerQueryKeys } from '@/lib/query-keys'
-import { customerAlertsQuery } from '@/features/keywords/alerts'
+import { customerAlertsQuery, type CustomerAlertRow } from '@/features/keywords/alerts'
 import { supabase } from '@/lib/supabase'
 import { cn, openExternalUrl } from '@/lib/utils'
 import {
@@ -14,22 +14,8 @@ import {
 } from '@/components/ui/dialog'
 import { dateLocale, t } from '@/lib/i18n'
 
-type NotificationRow = {
-  id: string
-  channel: string | null
-  status: string | null
-  sent_at: string | null
-  monitor_matches: {
-    matched_keyword: string | null
-    monitored_items: {
-      title: string | null
-      url: string | null
-    } | null
-  } | null
-}
-
 type NotificationData = {
-  alerts: NotificationRow[]
+  alerts: CustomerAlertRow[]
   userId: string | null
 }
 
@@ -89,14 +75,11 @@ async function fetchCustomerNotifications(): Promise<NotificationData> {
 
   if (userError || !user) return { alerts: [], userId: null }
 
-  const { data, error } = await customerAlertsQuery(user.id, 20)
+  const { alerts, error } = await customerAlertsQuery(20)
 
   if (error) throw error
 
-  return {
-    alerts: (data || []) as unknown as NotificationRow[],
-    userId: user.id,
-  }
+  return { alerts, userId: user.id }
 }
 
 export function CustomerNotifications() {
@@ -152,7 +135,7 @@ export function CustomerNotifications() {
     updateReadIds([...alerts.map((alert) => alert.id), ...readIds])
   }
 
-  function openAlert(alert: NotificationRow) {
+  function openAlert(alert: CustomerAlertRow) {
     markOneAsRead(alert.id)
     const url = alert.monitor_matches?.monitored_items?.url
     openExternalUrl(url)

@@ -23,18 +23,25 @@ export type CustomerAlertsData = {
   errorMessage: string
 }
 
-// One customer's alerts, newest first, in a single request. The owner filter
-// goes through inner joins: listing every match id first built an `in (...)`
-// URL that grew with each match and failed once it held a few hundred ids.
-export function customerAlertsQuery(userId: string, limit: number) {
-  return supabase
-    .from('monitor_alerts')
-    .select(
-      'id,match_id,channel,recipient,status,sent_at,monitor_matches!inner(id,matched_keyword,monitored_items(title,url),user_monitors!inner(user_id))'
-    )
-    .eq('monitor_matches.user_monitors.user_id', userId)
-    .order('sent_at', { ascending: false })
-    .limit(limit)
+type MyAlertRow = Omit<CustomerAlertRow, 'monitor_matches'> & {
+  matched_keyword: string | null
+  title: string | null
+  url: string | null
+}
+
+// The signed-in customer's newest alerts (my_alerts in SQL), newest first. The
+// database picks the owner's rows, so the request stays small however many exist.
+export async function customerAlertsQuery(limit: number) {
+  const { data, error } = await supabase.rpc('my_alerts', { p_limit: limit })
+  const alerts = ((data || []) as MyAlertRow[]).map(
+    ({ matched_keyword, title, url, ...alert }): CustomerAlertRow => ({
+      ...alert,
+      monitor_matches: alert.match_id
+        ? { id: alert.match_id, matched_keyword, monitored_items: { title, url } }
+        : null,
+    })
+  )
+  return { alerts, error }
 }
 
 export async function fetchCustomerAlerts(): Promise<CustomerAlertsData> {
@@ -50,11 +57,11 @@ export async function fetchCustomerAlerts(): Promise<CustomerAlertsData> {
     }
   }
 
-  const { data, error } = await customerAlertsQuery(user.id, 300)
+  const { alerts, error } = await customerAlertsQuery(300)
   if (error) {
     console.error('User alerts error:', error)
     return { alerts: [], errorMessage: t("Bildirişləri yükləmək mümkün olmadı.") }
   }
 
-  return { alerts: (data || []) as unknown as CustomerAlertRow[], errorMessage: '' }
+  return { alerts, errorMessage: '' }
 }
