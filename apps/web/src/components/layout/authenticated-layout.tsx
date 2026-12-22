@@ -35,7 +35,6 @@ function getSidebarUser(session: CurrentProfile | null) {
   return {
     name: getRoleLabel(session?.profile?.role),
     email,
-    avatar: '/avatars/shadcn.jpg',
   }
 }
 
