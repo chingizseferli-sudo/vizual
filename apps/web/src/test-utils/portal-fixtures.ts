@@ -134,6 +134,17 @@ const competitorStats = [
     negative: 0,
   },
 ]
+const alertRows = matches.map((match, i) => ({
+  id: `fixture-alert-${i}`,
+  match_id: match.id,
+  channel: 'telegram',
+  recipient: null,
+  status: 'sent',
+  sent_at: timestamp,
+  matched_keyword: match.matched_keyword,
+  title: items[i].title,
+  url: items[i].url,
+}))
 const tables: Record<string, Record<string, unknown>[]> = {
   user_profiles: [profile],
   admin_users: [{ ...profile, role: 'admin' }],
@@ -250,6 +261,12 @@ export const fixtureSupabase = {
     if (name === 'my_competitor_stats') {
       return Promise.resolve({
         data: portalFixture.state === 'empty' ? [] : competitorStats,
+        error: null,
+      })
+    }
+    if (name === 'my_alerts') {
+      return Promise.resolve({
+        data: portalFixture.state === 'empty' ? [] : alertRows,
         error: null,
       })
     }
