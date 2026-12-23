@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Download } from 'lucide-react'
+import { csvCell } from '@/lib/csv'
 import {
   getChannelLabel,
   getStatusBadgeClass,
@@ -56,11 +57,6 @@ function decodeHtml(text: string) {
   const textarea = document.createElement('textarea')
   textarea.innerHTML = text
   return textarea.value
-}
-
-function csvCell(value: string | number | null | undefined) {
-  const text = String(value ?? '').replace(/"/g, '""')
-  return `"${text}"`
 }
 
 function downloadCsv(

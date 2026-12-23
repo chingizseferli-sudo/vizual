@@ -15,6 +15,7 @@ from bs4 import BeautifulSoup
 
 from domain_policy import is_excluded_domain as policy_is_excluded_domain
 import news_structure
+from public_fetch import public_get
 
 DISCOVERED_FILE = "discovered_sites.json"
 CONFIG_FILE = "courier_config_clean.json"
@@ -396,7 +397,7 @@ REJECT_COOLDOWN_DAYS = int(os.getenv("DISCOVERY_REJECT_COOLDOWN_DAYS", "7"))
 def site_reachable(session, url: str) -> bool:
     """A dead or non-existent domain is not worth a trial slot."""
     try:
-        return session.get(url, timeout=REQUEST_TIMEOUT, allow_redirects=True).status_code < 500
+        return public_get(url, session=session, timeout=REQUEST_TIMEOUT).status_code < 500
     except requests.RequestException:
         return False
 
@@ -809,7 +810,7 @@ def count_recent_rss_entries(session: requests.Session, rss_url: str, lookback_h
     if not rss_url:
         return 0
     try:
-        r = session.get(rss_url, headers=HEADERS, timeout=REQUEST_TIMEOUT, allow_redirects=True)
+        r = public_get(rss_url, session=session, headers=HEADERS, timeout=REQUEST_TIMEOUT)
         if r.status_code != 200:
             return 0
         return count_recent_feed_entries(feedparser.parse(r.text), lookback_hours)
@@ -972,7 +973,7 @@ def discover_rss_links(page_url: str, page_html: str | None = None) -> list[str]
 
 def test_rss(session: requests.Session, rss_url: str) -> tuple[bool, int]:
     try:
-        r = session.get(rss_url, headers=HEADERS, timeout=REQUEST_TIMEOUT, allow_redirects=True)
+        r = public_get(rss_url, session=session, headers=HEADERS, timeout=REQUEST_TIMEOUT)
         if r.status_code != 200 or not r.text:
             return False, 0
         feed = feedparser.parse(r.text)
@@ -1017,11 +1018,11 @@ def discover_sitemap_urls(session: requests.Session, root_url: str, limit: int =
         checked_sitemaps.add(sitemap_url)
 
         try:
-            r = session.get(sitemap_url, headers=HEADERS, timeout=REQUEST_TIMEOUT, allow_redirects=True)
+            r = public_get(sitemap_url, session=session, headers=HEADERS, timeout=REQUEST_TIMEOUT)
             if r.status_code != 200 or not r.text:
                 return
 
-            urls = re.findall(r"<loc>\s*(.*?)\s*</loc>", r.text, flags=re.I)
+            urls = re.findall(r"<loc>([^<]*)</loc>", r.text, flags=re.I)
             for item_url in urls:
                 item_url = clean_text(item_url)
                 if not item_url.startswith("http"):
@@ -1056,7 +1057,7 @@ def extract_home_news_links(session: requests.Session, root: str, limit: int = 4
     """Ana səhifədə xəbər/media/elan/yenilik mətnli linkləri daha ağıllı toplayır."""
     found = []
     try:
-        r = session.get(root, headers=HEADERS, timeout=REQUEST_TIMEOUT, allow_redirects=True)
+        r = public_get(root, session=session, headers=HEADERS, timeout=REQUEST_TIMEOUT)
         if r.status_code != 200:
             return []
 
@@ -1089,7 +1090,7 @@ def crawl_second_level_news_sections(session: requests.Session, first_level_urls
 
     for first_url in first_level_urls[:15]:
         try:
-            r = session.get(first_url, headers=HEADERS, timeout=REQUEST_TIMEOUT, allow_redirects=True)
+            r = public_get(first_url, session=session, headers=HEADERS, timeout=REQUEST_TIMEOUT)
             if r.status_code != 200:
                 continue
 
@@ -1125,7 +1126,7 @@ def page_news_stats(session: requests.Session, url: str) -> tuple[bool, int, int
     Ona görə başlıq, slug, tarix, id və xəbər sözləri birlikdə qiymətləndirilir.
     """
     try:
-        r = session.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT, allow_redirects=True)
+        r = public_get(url, session=session, headers=HEADERS, timeout=REQUEST_TIMEOUT)
         if r.status_code != 200:
             return False, 0, 0, ""
 
@@ -1270,7 +1271,7 @@ def find_news_sections(session: requests.Session, source_url: str, settings: dic
 
 def guess_selector_and_xpath(session: requests.Session, url: str) -> tuple[str | None, list[str], int]:
     try:
-        r = session.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT, allow_redirects=True)
+        r = public_get(url, session=session, headers=HEADERS, timeout=REQUEST_TIMEOUT)
         if r.status_code != 200:
             return None, [], 0
 
@@ -1367,7 +1368,7 @@ def verify_news_structure(session: requests.Session, page_url: str, page_html: s
 
     def read_article(link: str):
         try:
-            response = session.get(link, timeout=REQUEST_TIMEOUT)
+            response = public_get(link, session=session, timeout=REQUEST_TIMEOUT)
             if response.status_code != 200:
                 return None
             return news_structure.article_evidence(response.text)
@@ -1937,7 +1938,7 @@ def outbound_link_candidates(session: requests.Session, known_domains: set[str],
         url, rss_url = source
         found = set()
         try:
-            response = session.get(url, timeout=REQUEST_TIMEOUT)
+            response = public_get(url, session=session, timeout=REQUEST_TIMEOUT)
             if response.status_code == 200:
                 page_url = response.url or url
                 found |= extract_external_site_urls(response.text, page_url)
@@ -1947,7 +1948,7 @@ def outbound_link_candidates(session: requests.Session, known_domains: set[str],
             pass
         if rss_url:
             try:
-                feed_response = session.get(rss_url, timeout=REQUEST_TIMEOUT)
+                feed_response = public_get(rss_url, session=session, timeout=REQUEST_TIMEOUT)
                 feed = feedparser.parse(feed_response.text if feed_response.status_code == 200 else "")
                 feed_text = " ".join(f"{entry.get('title', '')} {entry.get('summary', '')}" for entry in feed.entries[:50])
                 found |= extract_cited_site_urls(BeautifulSoup(feed_text, "html.parser").get_text(" "), clean_domain(url))
@@ -2235,7 +2236,7 @@ def analyze_site_patterns(session: requests.Session, site: dict) -> list[str]:
 
     try:
         print(f"Pattern yoxlanır: {url}", flush=True)
-        r = session.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT, allow_redirects=True)
+        r = public_get(url, session=session, headers=HEADERS, timeout=REQUEST_TIMEOUT)
         print("Status:", r.status_code, flush=True)
         if r.status_code != 200:
             return []

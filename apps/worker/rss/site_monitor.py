@@ -28,6 +28,7 @@ import source_lifecycle as lifecycle
 from article_text import MAX_HTML_CHARS, extract_article_body, feed_entry_text
 from language_variants import find_language_variants
 from domain_policy import is_excluded_domain
+from public_fetch import public_get
 
 HEALTH_FILE = "site_health.json"
 TELEGRAM_OFFSET_FILE = "telegram_offset.json"
@@ -72,6 +73,8 @@ USER_TELEGRAM_CACHE_AT = {}
 # unlinking on the website stops alerts within minutes in this long-running process.
 USER_TELEGRAM_CACHE_SECONDS = 300
 ARTICLE_TITLE_INFO_CACHE = {}
+# Longer than any headline; the title clean-up runs many patterns over it.
+MAX_TITLE_CHARS = 500
 # The last article pages downloaded (title, publish date and body read the same page,
 # so it is fetched once). Small: only the article being processed by each thread is needed.
 ARTICLE_PAGE_CACHE = OrderedDict()
@@ -749,7 +752,7 @@ READER_BLOCKED_DOMAINS = {}
 
 def fetch_via_reader(url, timeout):
     try:
-        response = requests.get(
+        response = public_get(
             READER_FALLBACK_URL + url,
             headers={"X-Return-Format": "html", "Accept": "text/html"},
             timeout=max(timeout or 0, 30),
@@ -770,13 +773,13 @@ def fetch_via_reader(url, timeout):
 
 def get_with_reader_fallback(url, domain, kwargs):
     if not READER_FALLBACK_ENABLED or url.startswith(READER_FALLBACK_URL):
-        return requests.get(url, **kwargs)
+        return public_get(url, **kwargs)
     blocked_at = READER_BLOCKED_DOMAINS.get(domain)
     if blocked_at and time.time() - blocked_at < READER_BLOCKED_TTL_SECONDS:
         via_reader = fetch_via_reader(url, kwargs.get("timeout"))
         if via_reader is not None:
             return via_reader
-    response = requests.get(url, **kwargs)
+    response = public_get(url, **kwargs)
     if response.status_code == 403 and not is_local_only_url(url):
         via_reader = fetch_via_reader(url, kwargs.get("timeout"))
         if via_reader is not None:
@@ -791,7 +794,7 @@ def safe_request(url, *, site=None, method="", **kwargs):
     kwargs.setdefault("timeout", REQUEST_TIMEOUT)
     domain = get_domain(url)
     if not domain:
-        return requests.get(url, **kwargs)
+        return public_get(url, **kwargs)
     lock = get_domain_lock(domain)
     with lock:
         now = time.time()
@@ -924,6 +927,8 @@ def http_status_reason(status_code):
 
 
 def classify_fetch_exception(exc):
+    if isinstance(exc, requests.exceptions.InvalidURL) and "unsafe_url" in str(exc):
+        return "unsafe_url"
     if isinstance(exc, requests.Timeout):
         return "timeout"
     if isinstance(exc, requests.exceptions.SSLError):
@@ -1810,6 +1815,9 @@ def set_chat_notifications(chat_id, enabled):
 
 
 def is_admin_chat(chat_id):
+    """Admin commands work in an admin's private chat (group chat ids are negative)."""
+    if str(chat_id).startswith("-"):
+        return False
     user_ids = find_users_by_telegram_chat(chat_id)
     if not user_ids:
         return False
@@ -1944,6 +1952,8 @@ def register_telegram_command_menu():
     try:
         telegram_bot_api("setMyCommands", {"commands": customer})
         for chat_id in admin_chat_ids():
+            if str(chat_id).startswith("-"):
+                continue
             telegram_bot_api("setMyCommands", {"commands": admin, "scope": {"type": "chat", "chat_id": chat_id}})
     except Exception as exc:
         print(f"Telegram əmr menyusu yazılmadı: {redact_secrets(exc)}", flush=True)
@@ -2056,7 +2066,7 @@ def title_looks_like_url(title):
 
 
 def title_has_site_suffix(title):
-    value = clean_text(title)
+    value = clean_text(title)[-MAX_TITLE_CHARS:]
     if not value:
         return False
     separator = r"(?:[-\u2013\u2014|:\u2022\u00bb]+)"
@@ -2066,7 +2076,7 @@ def title_has_site_suffix(title):
 
 
 def clean_title_for_message(title):
-    title = strip_inline_html(title)
+    title = strip_inline_html(str(title or "")[:MAX_TITLE_CHARS])
     title = clean_article_text(title)
     if not title:
         return ""
@@ -4297,7 +4307,7 @@ def extract_root_slug_cluster(page_url, links, keywords, url_patterns=None):
 
 
 def extract_sitemap_locs(xml_text, base_url):
-    locs = re.findall(r"<loc[^>]*>(.*?)</loc>", xml_text, flags=re.IGNORECASE | re.DOTALL)
+    locs = re.findall(r"<loc[^<>]*>((?:(?!<loc).)*?)</loc>", xml_text, flags=re.IGNORECASE | re.DOTALL)
     cleaned = []
     for loc in locs:
         value = clean_text(unescape(re.sub(r"<[^>]+>", "", loc)))

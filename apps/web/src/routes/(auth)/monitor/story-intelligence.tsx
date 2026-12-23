@@ -16,6 +16,7 @@ import {
   TrendingUp,
   type LucideIcon,
 } from 'lucide-react'
+import { csvCell } from '@/lib/csv'
 import { customerQueryKeys } from '@/lib/query-keys'
 import { supabase } from '@/lib/supabase'
 import {
@@ -52,12 +53,6 @@ function formatDate(value: string | null) {
 }
 
 // Cells starting with = + - @ would run as formulas when opened in Excel.
-function csvCell(value: string | number | null | undefined) {
-  let text = String(value ?? '')
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
-  return `"${text.replace(/"/g, '""')}"`
-}
-
 function downloadFile(filename: string, content: string, type: string) {
   const blob = new Blob([content], { type })
   const url = URL.createObjectURL(blob)

@@ -13,6 +13,7 @@ import {
 import { AlertRules } from '@/features/alert-rules/alert-rules'
 import { fetchCustomerAlerts } from '@/features/keywords/alerts'
 import { NotificationChannels } from '@/features/notifications/channels'
+import { csvCell } from '@/lib/csv'
 import { customerQueryKeys } from '@/lib/query-keys'
 import { dateLocale, t } from '@/lib/i18n'
 
@@ -90,11 +91,6 @@ function getStatusInfo(status: string | null) {
     label: normalized,
     className: 'border-muted bg-muted/40 text-muted-foreground',
   }
-}
-
-function csvCell(value: string | number | null | undefined) {
-  const text = String(value ?? '').replace(/"/g, '""')
-  return `"${text}"`
 }
 
 function downloadCsv(

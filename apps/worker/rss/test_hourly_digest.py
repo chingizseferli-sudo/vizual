@@ -85,6 +85,11 @@ def test_csv_and_pdf_are_valid():
     assert pdf.startswith(b"%PDF") and len(pdf) > 1000
 
 
+def test_csv_keeps_titles_as_text():
+    row = {"source": "a.az", "title": "=1+1", "keywords": ["neft"], "when": None, "url": "https://a.az/x"}
+    assert ",'=1+1,neft," in hd.build_csv([row]).decode("utf-8")
+
+
 def test_text_goes_first_then_album_without_caption():
     calls = []
     with mock.patch.object(hd, "telegram_post", side_effect=lambda method, chat, **kw: calls.append((method, kw)) or True):
