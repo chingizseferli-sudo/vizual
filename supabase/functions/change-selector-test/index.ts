@@ -1,5 +1,5 @@
 import { DOMParser } from "https://deno.land/x/deno_dom/deno-dom-wasm.ts";
-import { requireAuthenticated } from "../_shared/auth.ts";
+import { requireAdmin } from "../_shared/auth.ts";
 import { assertSafeUrl, safeFetch } from "../_shared/url_safety.ts";
 import { withCors } from "../_shared/cors.ts";
 import { consumeRateLimit } from "../_shared/rate_limit.ts";
@@ -138,7 +138,7 @@ function extractPreviewItems(html: string, selector: string) {
 Deno.serve(withCors(async (req) => {
   if (req.method !== "POST") return fail("Method not allowed", 0, 405);
 
-  const auth = await requireAuthenticated(req, json);
+  const auth = await requireAdmin(req, json);
   if (auth instanceof Response) return auth;
 
   if (!(await consumeRateLimit(auth.user.id, "change-selector-test", RATE_LIMIT.requests, RATE_LIMIT.windowSeconds))) {
