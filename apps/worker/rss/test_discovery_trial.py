@@ -75,17 +75,15 @@ def test_commercial_and_subdomain_rejections_stay_final():
     assert d.is_hard_rejected(site("rejected", "subdomain_rejected"))
 
 
-def test_unreachable_site_is_not_reachable():
-    class Dead:
-        def get(self, *args, **kwargs):
+def test_unreachable_site_is_not_reachable(monkeypatch):
+    def fake_get(url, **_kwargs):
+        if "dead" in url:
             raise d.requests.RequestException("down")
+        return type("R", (), {"status_code": 403})()
 
-    class Live:
-        def get(self, *args, **kwargs):
-            return type("R", (), {"status_code": 403})()
-
-    assert not d.site_reachable(Dead(), "https://dead.az")
-    assert d.site_reachable(Live(), "https://blocks-us.az")
+    monkeypatch.setattr(d, "public_get", fake_get)
+    assert not d.site_reachable(None, "https://dead.az")
+    assert d.site_reachable(None, "https://blocks-us.az")
 
 
 def test_queries_cover_domains_other_than_az():

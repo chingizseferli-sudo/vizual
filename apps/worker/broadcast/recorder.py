@@ -186,6 +186,10 @@ def ffmpeg_command(channel, out_dir, segment_seconds):
     return command
 
 
+# Segment names are UTC times; ffmpeg's strftime uses TZ.
+FFMPEG_ENV = {"PATH": os.environ.get("PATH", os.defpath), "HOME": "/tmp", "TZ": "UTC"}
+
+
 class Recorder:
     """One ffmpeg per channel that should be recording now."""
 
@@ -210,12 +214,11 @@ class Recorder:
             return
         out_dir = self.channel_dir(channel_id)
         log = open(os.path.join(out_dir, "ffmpeg.log"), "wb")
-        # Segment names are UTC times; ffmpeg's strftime uses TZ.
         self.processes[channel_id] = self.popen(
             ffmpeg_command(channel, out_dir, segment_seconds),
             stdout=subprocess.DEVNULL,
             stderr=log,
-            env={**os.environ, "TZ": "UTC"},
+            env=FFMPEG_ENV,
         )
         log.close()
         print(f"Efir yazılır: {channel['name']}", flush=True)
@@ -269,7 +272,7 @@ def audio_stats(path):
     """(duration seconds, loudest dB) from ffmpeg's volumedetect."""
     result = subprocess.run(
         ["ffmpeg", "-nostdin", "-hide_banner", "-i", path, "-af", "volumedetect", "-f", "null", "-"],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True, text=True, timeout=120, env=FFMPEG_ENV,
     )
     log = result.stderr or ""
     duration = 0.0

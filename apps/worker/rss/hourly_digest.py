@@ -190,6 +190,12 @@ def build_caption(rows, start, end):
     )
 
 
+def csv_text(value):
+    """Text that a spreadsheet shows as written instead of reading it as a formula."""
+    value = str(value or "")
+    return f"'{value}" if len(value) > 1 and value[0] in "=+-@\t\r" else value
+
+
 def build_csv(rows):
     """UTF-8 with BOM so Excel shows Azerbaijani letters correctly."""
     buffer = io.StringIO()
@@ -197,7 +203,10 @@ def build_csv(rows):
     writer.writerow(["Mənbə", "Başlıq", "Açar söz", "Tarix", "Saat", "Link"])
     for row in rows:
         day, hour = format_when(row["when"])
-        writer.writerow([row["source"], row["title"], ", ".join(row["keywords"]), day, hour, row["url"]])
+        writer.writerow([
+            csv_text(row["source"]), csv_text(row["title"]), csv_text(", ".join(row["keywords"])),
+            day, hour, csv_text(row["url"]),
+        ])
     return ("\ufeff" + buffer.getvalue()).encode("utf-8")
 
 

@@ -96,7 +96,8 @@ class FakeProcess:
 def test_recorder_holds_back_the_file_being_written(tmp_path):
     recorder = rec.Recorder(str(tmp_path), popen=FakeProcess)
     recorder.start(CHANNEL, 180, NOW)
-    assert recorder.processes["ch-1"].kwargs["env"]["TZ"] == "UTC"
+    env = recorder.processes["ch-1"].kwargs["env"]
+    assert env["TZ"] == "UTC" and set(env) == {"PATH", "HOME", "TZ"}
     folder = tmp_path / "ch-1"
     for name in ("20261207T103000Z.ogg", "20261207T103300Z.ogg"):
         (folder / name).write_bytes(b"x")

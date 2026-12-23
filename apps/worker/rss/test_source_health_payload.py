@@ -1,6 +1,7 @@
 import sys
 import types
 import unittest
+from unittest import mock
 
 
 if "requests" not in sys.modules:
@@ -245,10 +246,17 @@ class ReaderFallbackTests(unittest.TestCase):
     class Resp:
         def __init__(self, status, text="", url=""):
             self.status_code, self.text, self.url = status, text, url
+            self.headers, self.is_redirect = {}, False
+
+        def iter_content(self, _size):
+            return iter([self.text.encode()])
 
     def setUp(self):
         self.calls = []
         self.original_get = site_monitor.requests.get
+        dns = mock.patch("public_fetch.socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 0))])
+        dns.start()
+        self.addCleanup(dns.stop)
         site_monitor.READER_BLOCKED_DOMAINS.clear()
 
         def fake_get(url, **kwargs):

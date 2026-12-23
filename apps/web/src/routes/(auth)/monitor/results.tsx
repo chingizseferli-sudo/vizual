@@ -28,6 +28,7 @@ import {
   type ResultsQuery,
   type ResultsSort,
 } from '@/features/results/data'
+import { csvCell } from '@/lib/csv'
 import { customerQueryKeys } from '@/lib/query-keys'
 import { dateLocale, t } from '@/lib/i18n'
 import { type NewsLanguage } from '@/lib/news-language'
@@ -118,11 +119,6 @@ function getHost(url: string | undefined, network?: string | null) {
   } catch {
     return url
   }
-}
-
-function csvCell(value: string | number | null | undefined) {
-  const text = String(value ?? '').replace(/"/g, '""')
-  return `"${text}"`
 }
 
 function downloadFile(filename: string, content: string | Blob, type: string) {

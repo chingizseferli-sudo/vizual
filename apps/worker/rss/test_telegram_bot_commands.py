@@ -301,6 +301,12 @@ def test_help_shows_admin_commands_only_to_admins(sm):
     assert "/stats" in run_updates(sm, "/help", {**LINKED, **ADMIN}).sent_texts()[0]
 
 
+def test_admin_commands_need_a_private_chat(sm):
+    sm.requests = FakeRequests({**LINKED, **ADMIN})
+    assert sm.is_admin_chat(CHAT_ID)
+    assert not sm.is_admin_chat("-100200300")
+
+
 def test_command_menu_scopes_admin_commands_to_admin_chats(sm):
     fake = FakeRequests({
         ("POST", "setMyCommands"): FakeResponse(200, {"ok": True}),
