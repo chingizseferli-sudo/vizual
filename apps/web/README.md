@@ -19,7 +19,6 @@ Bu layihə Vizual.Az media monitorinq platformasının public saytı, admin pane
 - Admin dashboard, istifadəçi idarəetməsi, xəbər redaktəsi, mənbələr, monitorlar, loglar və problem diaqnostikası;
 - Public saytın məzmun, brand və SEO parametrlərinin admin paneldən idarəsi;
 - Supabase Edge Functions ilə selector proxy/test, mənbə təmiri və admin əməliyyatları;
-- `chrome-extension/visual-monitor-selector/` daxilində səhifə elementi seçmək üçün Chrome extension;
 - `supabase/migrations/` daxilində auth, RLS, planlar, monitorlar, məlumat saxlanması və public sayt sxemi.
 
 ## Giriş nöqtələri
