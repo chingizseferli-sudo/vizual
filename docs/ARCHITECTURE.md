@@ -15,6 +15,7 @@ Customers ◄── Telegram Bot API ◄─────────────�
 - Global: `sources` (news sites/RSS), `monitored_items` (collected articles). Collected once, shared by all tenants.
 - Per tenant: `user_monitors`, `monitor_keywords`, `monitor_matches`, `monitor_alerts`, `user_profiles`.
 - Customers manage keywords only. Each has one non-archived `user_monitors` row (hidden container) holding all keywords; `monitor_keywords.status` is `active` or `paused`, and the plan's `max_keywords` counts active keywords. Writes go through `add_keyword`, `set_keyword_status`, `delete_keyword` (`20261020000008`). Monitors merged into it are `archived` and keep their old matches.
+- Retention: `cleanup_old_monitor_data()` (daily, rss worker) moves items older than 30 days to `archived_items` / `archived_matches` (service role only, customers cannot read them) and drops them from there after 365 days.
 - A keyword match fans out from one `monitored_items` row to every tenant whose keywords match. Cost does not grow with tenant count.
 
 ## Workers (`apps/worker`)
