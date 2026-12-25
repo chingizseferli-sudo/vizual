@@ -8,7 +8,7 @@ import os
 
 import requests
 
-AI_MODEL = os.getenv("OPENAI_MODEL", "").strip() or "gpt-5-nano"
+AI_MODEL = os.getenv("OPENAI_MODEL", "").strip() or "gpt-6-luna"
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 REQUEST_TIMEOUT = 90
 SENTIMENTS = ("positive", "neutral", "negative")
@@ -122,8 +122,9 @@ def _json_reply(client, system, user_text, schema, max_tokens):
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user_text}],
         "response_format": {"type": "json_schema", "json_schema": {"name": "answer", "strict": True, "schema": schema}},
         "max_completion_tokens": max_tokens,
-        # gpt-5 nano/mini think before answering; labels need no reasoning.
-        **({"reasoning_effort": "minimal"} if client.model.startswith("gpt-5") else {}),
+        # These models reason by default, which costs tokens and can cut the answer off;
+        # labels need no reasoning. Older models reject the parameter.
+        **({"reasoning_effort": "none"} if client.model.startswith(("gpt-5.", "gpt-6")) else {}),
     })
     choice = (reply.get("choices") or [{}])[0]
     message = choice.get("message") or {}
