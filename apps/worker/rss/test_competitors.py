@@ -59,7 +59,7 @@ class FakeRequests:
 class FakeAI:
     """Stands in for competitor_ai.OpenAIClient: answers each chat call with the next reply."""
 
-    def __init__(self, replies, model="gpt-5-nano"):
+    def __init__(self, replies, model="gpt-6-luna"):
         self.replies = list(replies)
         self.requests = []
         self.model = model
@@ -130,7 +130,7 @@ def test_classify_headlines_batches_and_marks_skipped(monkeypatch):
         "i5": {"sentiment": "negative", "topic": "şəbəkə nasazlığı"},
     }
     request = client.requests[0]
-    assert request["reasoning_effort"] == "minimal"
+    assert request["reasoning_effort"] == "none"
     assert request["response_format"]["type"] == "json_schema"
     assert request["response_format"]["json_schema"]["strict"] is True
     assert request["messages"][0]["role"] == "system"
@@ -160,11 +160,11 @@ class FakeHttp:
 def test_openai_client_sends_key_and_model_and_retries_rate_limit():
     ok = FakeResponse(200, {"choices": [{"finish_reason": "stop", "message": {"content": "{}"}}]})
     http = FakeHttp([FakeResponse(429, {"error": {"code": "rate_limit_exceeded"}}), ok])
-    client = competitor_ai.OpenAIClient("sk-test", model="gpt-5-nano", http=http)
+    client = competitor_ai.OpenAIClient("sk-test", model="gpt-6-luna", http=http)
     assert client.chat({"messages": []})["choices"][0]["finish_reason"] == "stop"
     assert len(http.calls) == 2
     assert http.calls[0]["headers"]["Authorization"] == "Bearer sk-test"
-    assert http.calls[0]["json"]["model"] == "gpt-5-nano"
+    assert http.calls[0]["json"]["model"] == "gpt-6-luna"
 
 
 def test_no_credit_is_not_retried_and_is_noted():
@@ -223,7 +223,7 @@ def test_daily_summary_written_once_per_customer(sm):
     assert "Bakcell: 3 xəbər" in prompt and "Bakcell şəbəkəsində nasazlıq" in prompt and "ABB yeni filial açdı" in prompt
     saved = fake.find("POST", "competitor_insights")[0]["json"]
     assert saved["user_id"] == USER_ID and saved["insight_date"] == "2026-10-22"
-    assert saved["summary"].startswith("Bakcell") and saved["model"] == "gpt-5-nano"
+    assert saved["summary"].startswith("Bakcell") and saved["model"] == "gpt-6-luna"
     assert fake.find("GET", "monitor_matches")[0]["params"]["user_monitors.user_id"] == f"eq.{USER_ID}"
 
 
